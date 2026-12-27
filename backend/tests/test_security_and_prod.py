@@ -159,3 +159,42 @@ def test_prod_hides_reset_token_sets_hsts_and_honest_ai_mode(client: TestClient,
     ).json()
     assert reply["assistant_message"]["context_sources"]["mode"] == "local_db_engine"
     assert reply["assistant_message"]["context_sources"]["llm_configured"] is True
+
+
+def test_s3_avatar_upload_with_mocked_boto3(monkeypatch) -> None:
+    from unittest.mock import MagicMock
+    from uuid import uuid4
+
+    valid_png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+    mock_client = MagicMock()
+    mock_boto3_client = MagicMock(return_value=mock_client)
+
+    monkeypatch.setattr(settings, "storage_backend", "s3")
+    monkeypatch.setattr(settings, "s3_endpoint_url", "https://example.r2.cloudflarestorage.com")
+    monkeypatch.setattr(settings, "s3_bucket", "studyos-avatars")
+    monkeypatch.setattr(settings, "s3_region", "auto")
+    monkeypatch.setattr(settings, "s3_access_key_id", "test-access-key")
+    monkeypatch.setattr(settings, "s3_secret_access_key", "test-secret-key")
+    monkeypatch.setattr(settings, "s3_public_base_url", "https://cdn.example.com/")
+
+    import boto3
+    monkeypatch.setattr(boto3, "client", mock_boto3_client)
+
+    uid = uuid4()
+    url = store_avatar(user_id=uid, content=valid_png, content_type="image/png")
+
+    assert url.startswith("https://cdn.example.com/avatars/")
+    assert url.endswith(".png")
+    mock_client.put_object.assert_called_once()
+    kwargs = mock_client.put_object.call_args.kwargs
+    assert kwargs["Bucket"] == "studyos-avatars"
+    assert kwargs["ContentType"] == "image/png"
+    assert kwargs["Body"] == valid_png
+    assert kwargs["Key"].startswith(f"avatars/{uid}-")
+
+    # Missing S3 env var fails safely with 503
+    monkeypatch.setattr(settings, "s3_bucket", "")
+    with pytest.raises(AppError) as exc_info:
+        store_avatar(user_id=uid, content=valid_png, content_type="image/png")
+    assert exc_info.value.status_code == 503
+    assert exc_info.value.code == "STORAGE_NOT_CONFIGURED"

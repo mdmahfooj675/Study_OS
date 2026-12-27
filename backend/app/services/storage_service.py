@@ -33,7 +33,9 @@ def _upload_to_s3(filename: str, content: bytes, content_type: str) -> str:
         )
 
     try:
-        import boto3  # type: ignore[import-not-found]
+        import boto3
+        from botocore.config import Config
+        from botocore.exceptions import BotoCoreError, ClientError
     except ImportError as exc:
         raise AppError(
             code="STORAGE_DRIVER_MISSING",
@@ -47,15 +49,23 @@ def _upload_to_s3(filename: str, content: bytes, content_type: str) -> str:
         aws_access_key_id=settings.s3_access_key_id,
         aws_secret_access_key=settings.s3_secret_access_key,
         region_name=settings.s3_region or "auto",
+        config=Config(signature_version="s3v4"),
     )
     key = f"avatars/{filename}"
-    client.put_object(
-        Bucket=settings.s3_bucket,
-        Key=key,
-        Body=content,
-        ContentType=content_type,
-        CacheControl="public, max-age=31536000, immutable",
-    )
+    try:
+        client.put_object(
+            Bucket=settings.s3_bucket,
+            Key=key,
+            Body=content,
+            ContentType=content_type,
+            CacheControl="public, max-age=31536000, immutable",
+        )
+    except (BotoCoreError, ClientError) as exc:
+        raise AppError(
+            code="STORAGE_UPLOAD_FAILED",
+            message="Failed to upload avatar to object storage. Please try again later.",
+            status_code=status.HTTP_502_BAD_GATEWAY,
+        ) from exc
     return f"{settings.s3_public_base_url.rstrip('/')}/{key}"
 
 

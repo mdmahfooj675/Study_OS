@@ -1,23 +1,12 @@
-from pathlib import Path
-from uuid import uuid4
-
-from fastapi import UploadFile, status
+from fastapi import UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.exceptions import AppError
 from app.models.academics import Semester, Subject
 from app.models.auth import User, UserPreference
 from app.repositories.user_repo import UserRepository
 from app.schemas.user import OnboardingRequest, UserPreferenceUpdate, UserProfileUpdate
-
-
-ALLOWED_AVATAR_TYPES = {
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/webp": ".webp",
-}
 
 
 class UserService:
