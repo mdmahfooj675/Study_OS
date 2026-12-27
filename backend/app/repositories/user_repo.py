@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.auth import User, UserPreference
 
@@ -12,9 +12,11 @@ class UserRepository:
         self.db = db
 
     def get_by_id(self, user_id: UUID) -> User | None:
+        # User.preferences is a strict 1:1 relationship (user_id UNIQUE, uselist=False),
+        # so joinedload safely fetches both in a single LEFT OUTER JOIN round-trip.
         stmt = (
             select(User)
-            .options(selectinload(User.preferences))
+            .options(joinedload(User.preferences))
             .where(User.id == user_id)
         )
         return self.db.scalar(stmt)
@@ -22,7 +24,7 @@ class UserRepository:
     def get_by_email(self, email: str) -> User | None:
         stmt = (
             select(User)
-            .options(selectinload(User.preferences))
+            .options(joinedload(User.preferences))
             .where(User.email == email.lower().strip())
         )
         return self.db.scalar(stmt)

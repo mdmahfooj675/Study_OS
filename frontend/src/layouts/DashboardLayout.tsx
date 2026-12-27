@@ -1,4 +1,5 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronLeft,
   ChevronRight,
@@ -21,6 +22,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, clearSession } = useAuthStore();
   const { sidebarCollapsed, toggleSidebar, setQuickAddOpen } = useUIStore();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const handleLogout = async () => {
     try {
@@ -28,6 +30,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     } catch {
       // ignore logout network errors
     } finally {
+      // Clear cached server state so another user signing in on this browser never sees stale data.
+      queryClient.clear();
       clearSession();
       navigate("/login", { replace: true });
     }

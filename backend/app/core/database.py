@@ -22,9 +22,12 @@ def _build_engine(database_url: str) -> Engine:
     connect_args: dict[str, Any] = {"check_same_thread": False} if is_sqlite else {}
     engine_kwargs: dict[str, Any] = {
         "future": True,
+        # Keep pool_pre_ping=True so Neon serverless idle disconnects never cause 500s.
         "pool_pre_ping": not is_sqlite,
         "connect_args": connect_args,
     }
+    if not is_sqlite:
+        engine_kwargs["pool_recycle"] = 180
     eng = create_engine(database_url, **engine_kwargs)
 
     if is_sqlite:

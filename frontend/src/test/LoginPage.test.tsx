@@ -32,4 +32,13 @@ describe("LoginPage validation", () => {
     expect(await screen.findByText(/valid email address/i)).toBeInTheDocument();
     expect(await screen.findByText(/password is required/i)).toBeInTheDocument();
   });
+
+  it("renders updated product tagline in AuthLayout footer", () => {
+    render(
+      <BrowserRouter>
+        <LoginPage />
+      </BrowserRouter>
+    );
+    expect(screen.getByText(/Learn Better\. Track Progress\. Build Your Future\./i)).toBeInTheDocument();
+  });
 });

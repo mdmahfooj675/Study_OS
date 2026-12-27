@@ -22,10 +22,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     };
 
     const sizes: Record<string, string> = {
-      sm: "h-8 px-3 text-xs font-medium rounded-lg gap-1.5",
-      md: "h-9 px-4 text-sm font-medium rounded-lg gap-2",
-      lg: "h-10 px-5 text-sm font-medium rounded-lg gap-2",
-      icon: "h-9 w-9 rounded-lg justify-center",
+      sm: "h-9 sm:h-8 px-3 text-xs font-medium rounded-lg gap-1.5",
+      md: "h-11 sm:h-9 px-4 text-sm font-medium rounded-lg gap-2",
+      lg: "h-11 sm:h-10 px-5 text-sm font-medium rounded-lg gap-2",
+      icon: "h-11 w-11 sm:h-9 sm:w-9 rounded-lg justify-center",
     };
 
     return (
@@ -68,7 +68,7 @@ export const Input = React.forwardRef<
     ref={ref}
     type={type}
     className={cn(
-      "flex h-9 w-full rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-foreground placeholder:text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:border-accent disabled:cursor-not-allowed disabled:opacity-50",
+      "flex h-11 sm:h-9 w-full rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-foreground placeholder:text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:border-accent disabled:cursor-not-allowed disabled:opacity-50",
       className
     )}
     {...props}

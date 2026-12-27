@@ -182,11 +182,13 @@ export function SubjectsPage() {
   const { data: semesters = [] } = useQuery({
     queryKey: ["semesters"],
     queryFn: () => academicsService.listSemesters(),
+    staleTime: 2 * 60_000,
   });
 
   const { data: subjects = [], isLoading } = useQuery({
     queryKey: ["subjects", selectedSemesterId],
     queryFn: () => academicsService.listSubjects(selectedSemesterId || undefined),
+    staleTime: 2 * 60_000,
   });
 
   const { data: subjectDetail } = useQuery({

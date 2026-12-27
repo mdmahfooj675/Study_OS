@@ -51,6 +51,7 @@ export function TasksPage() {
   const { data: subjects = [] } = useQuery({
     queryKey: ["subjects"],
     queryFn: () => academicsService.listSubjects(),
+    staleTime: 2 * 60_000,
   });
 
   const { data, isLoading } = useQuery({

@@ -114,7 +114,7 @@ export function AuthLayout({
         </div>
 
         <div className="text-center text-xs text-muted">
-          STUDY OS · Phase 1 Foundation
+          STUDY OS · Learn Better. Track Progress. Build Your Future.
         </div>
       </div>
     </div>

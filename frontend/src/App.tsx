@@ -1,8 +1,8 @@
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, lazy, useEffect, useRef } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
-import { refreshAccessToken } from "@/services/api";
+import { hasSessionHint, refreshAccessToken } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { applyThemeToDom, useUIStore } from "@/store/uiStore";
 
@@ -123,7 +123,16 @@ function GuestOnly({ children }: { children: React.ReactNode }) {
 
 function AppRoutes() {
   const { theme, setTheme } = useUIStore();
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   const userTheme = useAuthStore((s) => s.user?.preferences?.theme);
+  const prevUserIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (prevUserIdRef.current && prevUserIdRef.current !== userId) {
+      queryClient.clear();
+    }
+    prevUserIdRef.current = userId;
+  }, [userId]);
 
   useEffect(() => {
     applyThemeToDom(theme);
@@ -144,6 +153,10 @@ function AppRoutes() {
   }, [userTheme, setTheme]);
 
   useEffect(() => {
+    if (!hasSessionHint()) {
+      useAuthStore.getState().markInitialized();
+      return;
+    }
     void refreshAccessToken();
   }, []);
 

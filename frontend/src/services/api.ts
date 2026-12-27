@@ -21,6 +21,10 @@ function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match[2]) : null;
 }
 
+export function hasSessionHint(): boolean {
+  return Boolean(useAuthStore.getState().csrfToken || readCookie("studyos_csrf"));
+}
+
 let refreshPromise: Promise<string | null> | null = null;
 
 export async function refreshAccessToken(): Promise<string | null> {

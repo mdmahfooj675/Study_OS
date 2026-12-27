@@ -198,3 +198,38 @@ def test_s3_avatar_upload_with_mocked_boto3(monkeypatch) -> None:
         store_avatar(user_id=uid, content=valid_png, content_type="image/png")
     assert exc_info.value.status_code == 503
     assert exc_info.value.code == "STORAGE_NOT_CONFIGURED"
+
+
+def test_user_repo_joinedload_uses_single_query(client: TestClient, db_session) -> None:
+    from uuid import UUID
+    from sqlalchemy import event
+    from app.repositories.user_repo import UserRepository
+
+    reg = register_user(client, email="joined@example.com")
+    uid = UUID(reg["user"]["id"])
+    db_session.expunge_all()
+
+    statements: list[str] = []
+
+    def _count_queries(_conn, _cursor, statement, _params, _context, _executemany):
+        if statement.lstrip().upper().startswith("SELECT"):
+            statements.append(statement)
+
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", _count_queries)
+    try:
+        user_by_id = UserRepository(db_session).get_by_id(uid)
+        assert user_by_id is not None
+        assert user_by_id.preferences is not None
+        assert user_by_id.preferences.timezone == "Asia/Kolkata"
+        assert len(statements) == 1
+
+        statements.clear()
+        db_session.expunge_all()
+
+        user_by_email = UserRepository(db_session).get_by_email("joined@example.com")
+        assert user_by_email is not None
+        assert user_by_email.preferences is not None
+        assert len(statements) == 1
+    finally:
+        event.remove(engine, "before_cursor_execute", _count_queries)
