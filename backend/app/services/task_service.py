@@ -9,7 +9,9 @@ from app.core.exceptions import AppError
 from app.core.security import utc_now
 from app.models.academics import Subject, Topic
 from app.models.auth import User
+from app.models.growth import Project, Skill
 from app.models.tasks import Task
+from app.services.ownership import ensure_owned_entity
 from app.schemas.task import (
     TaskBulkRequest,
     TaskCarryForwardRequest,
@@ -44,35 +46,17 @@ class TaskService:
             )
         return task
 
-    def _validate_links(self, subject_id: UUID | None, topic_id: UUID | None) -> None:
-        if subject_id is not None:
-            subj = self.db.scalar(
-                select(Subject).where(
-                    Subject.id == subject_id,
-                    Subject.user_id == self.user.id,
-                    Subject.deleted_at.is_(None),
-                )
-            )
-            if subj is None:
-                raise AppError(
-                    code="SUBJECT_NOT_FOUND",
-                    message="Selected subject does not exist.",
-                    status_code=status.HTTP_404_NOT_FOUND,
-                )
-        if topic_id is not None:
-            topic = self.db.scalar(
-                select(Topic).where(
-                    Topic.id == topic_id,
-                    Topic.user_id == self.user.id,
-                    Topic.deleted_at.is_(None),
-                )
-            )
-            if topic is None:
-                raise AppError(
-                    code="TOPIC_NOT_FOUND",
-                    message="Selected topic does not exist.",
-                    status_code=status.HTTP_404_NOT_FOUND,
-                )
+    def _validate_links(
+        self,
+        subject_id: UUID | None,
+        topic_id: UUID | None,
+        skill_id: UUID | None = None,
+        project_id: UUID | None = None,
+    ) -> None:
+        ensure_owned_entity(self.db, Subject, subject_id, self.user.id, "SUBJECT_NOT_FOUND", "Selected subject does not exist.")
+        ensure_owned_entity(self.db, Topic, topic_id, self.user.id, "TOPIC_NOT_FOUND", "Selected topic does not exist.")
+        ensure_owned_entity(self.db, Skill, skill_id, self.user.id, "SKILL_NOT_FOUND", "Selected skill does not exist.")
+        ensure_owned_entity(self.db, Project, project_id, self.user.id, "PROJECT_NOT_FOUND", "Selected project does not exist.")
 
     def _enrich(self, tasks: list[Task]) -> list[TaskOut]:
         subject_ids = {t.subject_id for t in tasks if t.subject_id}
@@ -213,7 +197,7 @@ class TaskService:
         return self._enrich([self._get_owned_task(task_id)])[0]
 
     def create_task(self, payload: TaskCreate) -> TaskOut:
-        self._validate_links(payload.subject_id, payload.topic_id)
+        self._validate_links(payload.subject_id, payload.topic_id, payload.skill_id, payload.project_id)
         max_pos = self.db.scalar(
             select(func.coalesce(func.max(Task.position), -1)).where(
                 Task.user_id == self.user.id,
@@ -250,10 +234,12 @@ class TaskService:
         task = self._get_owned_task(task_id)
         data = payload.model_dump(exclude_unset=True)
 
-        if "subject_id" in data or "topic_id" in data:
+        if any(k in data for k in ("subject_id", "topic_id", "skill_id", "project_id")):
             self._validate_links(
                 data.get("subject_id", task.subject_id),
                 data.get("topic_id", task.topic_id),
+                data.get("skill_id", task.skill_id),
+                data.get("project_id", task.project_id),
             )
 
         for field, value in data.items():

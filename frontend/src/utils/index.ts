@@ -45,6 +45,13 @@ export function formatRelativeTime(isoTimestamp: string): string {
   return new Date(isoTimestamp).toLocaleDateString();
 }
 
+export function resolveMediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (/^https?:\/\//i.test(url) || url.startsWith("data:")) return url;
+  const mediaBase = (import.meta.env.VITE_MEDIA_BASE_URL || "").replace(/\/$/, "");
+  return mediaBase ? `${mediaBase}${url.startsWith("/") ? url : `/${url}`}` : url;
+}
+
 export const COMMON_TIMEZONES = [
   "Asia/Kolkata",
   "Asia/Dubai",

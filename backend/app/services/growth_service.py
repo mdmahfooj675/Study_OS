@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
 from app.core.security import utc_now
+from app.models.academics import Subject
 from app.models.auth import User
+from app.services.ownership import ensure_owned_entity
 from app.models.growth import (
     CodingAttempt,
     CodingProblem,
@@ -545,6 +547,18 @@ class GrowthService:
 
     def add_project_task(self, project_id: UUID, payload: ProjectTaskCreate) -> ProjectOut:
         proj = self._get_project(project_id)
+        if payload.milestone_id is not None:
+            ms = ensure_owned_entity(
+                self.db,
+                ProjectMilestone,
+                payload.milestone_id,
+                self.user.id,
+                "MILESTONE_NOT_FOUND",
+                "Selected milestone does not exist.",
+                check_soft_delete=False,
+            )
+            if ms is not None and ms.project_id != proj.id:
+                raise AppError("MILESTONE_PROJECT_MISMATCH", "Milestone does not belong to this project.", 400)
         max_pos = self.db.scalar(
             select(func.coalesce(func.max(ProjectTask.position), -1)).where(
                 ProjectTask.project_id == proj.id, ProjectTask.user_id == self.user.id
@@ -672,7 +686,18 @@ class GrowthService:
         stmt = stmt.order_by(Note.is_pinned.desc(), Note.updated_at.desc())
         return [self._hydrate_note(n) for n in self.db.scalars(stmt).all()]
 
+    def _validate_note_links(
+        self,
+        subject_id: UUID | None,
+        skill_id: UUID | None,
+        project_id: UUID | None,
+    ) -> None:
+        ensure_owned_entity(self.db, Subject, subject_id, self.user.id, "SUBJECT_NOT_FOUND", "Selected subject not found.")
+        ensure_owned_entity(self.db, Skill, skill_id, self.user.id, "SKILL_NOT_FOUND", "Selected skill not found.")
+        ensure_owned_entity(self.db, Project, project_id, self.user.id, "PROJECT_NOT_FOUND", "Selected project not found.")
+
     def create_note(self, payload: NoteCreate) -> NoteOut:
+        self._validate_note_links(payload.subject_id, payload.skill_id, payload.project_id)
         note = Note(
             user_id=self.user.id,
             title=payload.title.strip(),
@@ -696,6 +721,12 @@ class GrowthService:
         note = self._get_note(note_id)
         data = payload.model_dump(exclude_unset=True)
         tags = data.pop("tags", None)
+        if any(k in data for k in ("subject_id", "skill_id", "project_id")):
+            self._validate_note_links(
+                data.get("subject_id", note.subject_id),
+                data.get("skill_id", note.skill_id),
+                data.get("project_id", note.project_id),
+            )
         for field, value in data.items():
             setattr(note, field, value.strip() if field in ("title", "category") and isinstance(value, str) else value)
         if tags is not None:

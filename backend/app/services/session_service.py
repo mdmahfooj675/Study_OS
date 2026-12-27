@@ -9,8 +9,10 @@ from app.core.exceptions import AppError
 from app.core.security import utc_now
 from app.models.academics import Subject, Topic
 from app.models.auth import User
+from app.models.growth import Project, Skill
 from app.models.sessions import StudyInterruption, StudySession
 from app.models.tasks import Task
+from app.services.ownership import ensure_owned_entity
 from app.schemas.session import (
     InterruptionCreate,
     InterruptionOut,
@@ -42,27 +44,19 @@ class SessionService:
             raise AppError("SESSION_NOT_FOUND", "Study session not found.", status.HTTP_404_NOT_FOUND)
         return sess
 
-    def _validate_subject_topic(self, subject_id: UUID | None, topic_id: UUID | None) -> None:
-        if subject_id is not None:
-            subj = self.db.scalar(
-                select(Subject).where(
-                    Subject.id == subject_id,
-                    Subject.user_id == self.user.id,
-                    Subject.deleted_at.is_(None),
-                )
-            )
-            if not subj:
-                raise AppError("SUBJECT_NOT_FOUND", "Selected subject not found.", status.HTTP_404_NOT_FOUND)
-        if topic_id is not None:
-            topic = self.db.scalar(
-                select(Topic).where(
-                    Topic.id == topic_id,
-                    Topic.user_id == self.user.id,
-                    Topic.deleted_at.is_(None),
-                )
-            )
-            if not topic:
-                raise AppError("TOPIC_NOT_FOUND", "Selected topic not found.", status.HTTP_404_NOT_FOUND)
+    def _validate_links(
+        self,
+        subject_id: UUID | None = None,
+        topic_id: UUID | None = None,
+        skill_id: UUID | None = None,
+        project_id: UUID | None = None,
+        task_id: UUID | None = None,
+    ) -> None:
+        ensure_owned_entity(self.db, Subject, subject_id, self.user.id, "SUBJECT_NOT_FOUND", "Selected subject not found.")
+        ensure_owned_entity(self.db, Topic, topic_id, self.user.id, "TOPIC_NOT_FOUND", "Selected topic not found.")
+        ensure_owned_entity(self.db, Skill, skill_id, self.user.id, "SKILL_NOT_FOUND", "Selected skill not found.")
+        ensure_owned_entity(self.db, Project, project_id, self.user.id, "PROJECT_NOT_FOUND", "Selected project not found.")
+        ensure_owned_entity(self.db, Task, task_id, self.user.id, "TASK_NOT_FOUND", "Selected task not found.")
 
     def _open_pause_marker(self, session_id: UUID) -> StudyInterruption | None:
         return self.db.scalar(
@@ -191,7 +185,7 @@ class SessionService:
                 details={"active_session_id": str(active.id)},
             )
 
-        self._validate_subject_topic(payload.subject_id, payload.topic_id)
+        self._validate_links(payload.subject_id, payload.topic_id, payload.skill_id, payload.project_id, payload.task_id)
         sess = StudySession(
             user_id=self.user.id,
             subject_id=payload.subject_id,
@@ -275,7 +269,7 @@ class SessionService:
         return self._enrich([sess])[0]
 
     def add_manual_session(self, payload: SessionManualCreate) -> StudySessionOut:
-        self._validate_subject_topic(payload.subject_id, payload.topic_id)
+        self._validate_links(payload.subject_id, payload.topic_id, payload.skill_id, payload.project_id, payload.task_id)
         started = ensure_utc(payload.started_at) or utc_now()
         duration_sec = payload.duration_minutes * 60
         sess = StudySession(
@@ -326,7 +320,7 @@ class SessionService:
     def update_session(self, session_id: UUID, payload: SessionUpdateRequest) -> StudySessionOut:
         sess = self._get_owned_session(session_id)
         data = payload.model_dump(exclude_unset=True)
-        self._validate_subject_topic(data.get("subject_id"), data.get("topic_id"))
+        self._validate_links(data.get("subject_id"), data.get("topic_id"))
         if "subject_id" in data:
             sess.subject_id = data["subject_id"]
         if "topic_id" in data:

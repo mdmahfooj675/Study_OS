@@ -15,7 +15,7 @@ import { QuickAddModal } from "@/components/layout/QuickAddModal";
 import { useAuthStore } from "@/store/authStore";
 import { useUIStore } from "@/store/uiStore";
 import { authService } from "@/services/studyos";
-import { cn } from "@/utils";
+import { cn, resolveMediaUrl } from "@/utils";
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, clearSession } = useAuthStore();
@@ -152,7 +152,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           >
             {user?.avatar_url ? (
               <img
-                src={user.avatar_url}
+                src={resolveMediaUrl(user.avatar_url) || undefined}
                 alt={user.full_name}
                 className="h-8 w-8 shrink-0 rounded-full object-cover border border-border"
               />

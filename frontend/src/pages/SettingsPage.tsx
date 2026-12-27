@@ -5,7 +5,7 @@ import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { downloadAuthenticatedFile } from "@/services/phase6";
 import { userService } from "@/services/studyos";
 import { useAuthStore } from "@/store/authStore";
-import { COMMON_TIMEZONES } from "@/utils";
+import { COMMON_TIMEZONES, resolveMediaUrl } from "@/utils";
 
 export function SettingsPage() {
   const { user, setUser } = useAuthStore();
@@ -93,7 +93,7 @@ export function SettingsPage() {
           <div className="flex items-center gap-4">
             {user?.avatar_url ? (
               <img
-                src={user.avatar_url}
+                src={resolveMediaUrl(user.avatar_url) || undefined}
                 alt={user.full_name}
                 className="h-14 w-14 rounded-full border border-border object-cover"
               />

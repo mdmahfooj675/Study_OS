@@ -424,8 +424,12 @@ class AIAssistantService:
             ).all()
         )
 
-        mode = "llm" if settings.llm_api_key else "local_db_engine"
-        sources: dict = {"mode": mode, "evaluated_on": today.isoformat()}
+        # External LLM calls are not yet implemented; always report the real engine honestly.
+        sources: dict = {
+            "mode": "local_db_engine",
+            "llm_configured": bool(settings.llm_api_key),
+            "evaluated_on": today.isoformat(),
+        }
         proposed: list[dict] = []
 
         # 1) Yesterday query
@@ -599,10 +603,9 @@ class AIAssistantService:
             lines.append(
                 "\nYour workspace is fresh! Add tasks, subjects, or coding problems so I can generate tailored plans."
             )
-        if not settings.llm_api_key:
-            lines.append(
-                "\n_Mode: Local Database Query Engine (no external `LLM_API_KEY` configured)._"
-            )
+        lines.append(
+            "\n_Mode: Local Database Query Engine (answers strictly from your stored records)._"
+        )
         return "\n".join(lines), sources, proposed
 
     def send_message(self, conversation_id: UUID, content: str) -> tuple[AIMessageOut, AIMessageOut]:

@@ -200,6 +200,9 @@ class AuthService:
         )
         self.db.commit()
         logger.info("Password reset token generated for user_id=%s", user.id)
+        if settings.resend_api_key and settings.email_from:
+            from app.services.email_service import send_password_reset_email
+            send_password_reset_email(user.email, raw_token)
         # Only return preview token in non-production environments so local flows work without SMTP.
         if settings.environment in ("development", "test"):
             return raw_token

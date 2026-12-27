@@ -124,10 +124,10 @@ def refresh_session(
     db: Session = Depends(get_db),
 ) -> AuthTokenResponse:
     raw_refresh = request.cookies.get(settings.refresh_cookie_name)
-    csrf_header = x_csrf_token or request.cookies.get(settings.csrf_cookie_name)
+    # Require explicit X-CSRF-Token header (double-submit defense; never fall back to cookie alone).
     bundle = AuthService(db).refresh(
         raw_refresh_token=raw_refresh,
-        raw_csrf_token=csrf_header,
+        raw_csrf_token=x_csrf_token,
         user_agent=request.headers.get("user-agent"),
         ip_address=_client_ip(request),
     )

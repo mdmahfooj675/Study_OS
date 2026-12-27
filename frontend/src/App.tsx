@@ -1,31 +1,69 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NAV_ITEMS } from "@/components/layout/navConfig";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
-import { AnalyticsPage } from "@/pages/AnalyticsPage";
-import { AssistantPage } from "@/pages/AssistantPage";
-import { CalendarPage } from "@/pages/CalendarPage";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { DsaTrackerPage } from "@/pages/DsaTrackerPage";
-import { GoalsPage } from "@/pages/GoalsPage";
-import { LearningHistoryPage } from "@/pages/LearningHistoryPage";
-import { ModulePlaceholderPage } from "@/pages/ModulePlaceholderPage";
-import { MyDayPage } from "@/pages/MyDayPage";
-import { NotesPage } from "@/pages/NotesPage";
-import { OnboardingPage } from "@/pages/OnboardingPage";
-import { ProjectsPage } from "@/pages/ProjectsPage";
-import { SettingsPage } from "@/pages/SettingsPage";
-import { SkillsPage } from "@/pages/SkillsPage";
-import { StudyTimerPage } from "@/pages/StudyTimerPage";
-import { SubjectsPage } from "@/pages/SubjectsPage";
-import { TasksPage } from "@/pages/TasksPage";
-import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
-import { LoginPage } from "@/pages/auth/LoginPage";
-import { RegisterPage } from "@/pages/auth/RegisterPage";
 import { refreshAccessToken } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { applyThemeToDom, useUIStore } from "@/store/uiStore";
+
+// Route-level code splitting for faster initial mobile/desktop load
+const AnalyticsPage = lazy(() =>
+  import("@/pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage }))
+);
+const AssistantPage = lazy(() =>
+  import("@/pages/AssistantPage").then((m) => ({ default: m.AssistantPage }))
+);
+const CalendarPage = lazy(() =>
+  import("@/pages/CalendarPage").then((m) => ({ default: m.CalendarPage }))
+);
+const DashboardPage = lazy(() =>
+  import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
+);
+const DsaTrackerPage = lazy(() =>
+  import("@/pages/DsaTrackerPage").then((m) => ({ default: m.DsaTrackerPage }))
+);
+const GoalsPage = lazy(() =>
+  import("@/pages/GoalsPage").then((m) => ({ default: m.GoalsPage }))
+);
+const LearningHistoryPage = lazy(() =>
+  import("@/pages/LearningHistoryPage").then((m) => ({ default: m.LearningHistoryPage }))
+);
+const MyDayPage = lazy(() =>
+  import("@/pages/MyDayPage").then((m) => ({ default: m.MyDayPage }))
+);
+const NotesPage = lazy(() =>
+  import("@/pages/NotesPage").then((m) => ({ default: m.NotesPage }))
+);
+const OnboardingPage = lazy(() =>
+  import("@/pages/OnboardingPage").then((m) => ({ default: m.OnboardingPage }))
+);
+const ProjectsPage = lazy(() =>
+  import("@/pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage }))
+);
+const SettingsPage = lazy(() =>
+  import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+);
+const SkillsPage = lazy(() =>
+  import("@/pages/SkillsPage").then((m) => ({ default: m.SkillsPage }))
+);
+const StudyTimerPage = lazy(() =>
+  import("@/pages/StudyTimerPage").then((m) => ({ default: m.StudyTimerPage }))
+);
+const SubjectsPage = lazy(() =>
+  import("@/pages/SubjectsPage").then((m) => ({ default: m.SubjectsPage }))
+);
+const TasksPage = lazy(() =>
+  import("@/pages/TasksPage").then((m) => ({ default: m.TasksPage }))
+);
+const ForgotPasswordPage = lazy(() =>
+  import("@/pages/auth/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const LoginPage = lazy(() =>
+  import("@/pages/auth/LoginPage").then((m) => ({ default: m.LoginPage }))
+);
+const RegisterPage = lazy(() =>
+  import("@/pages/auth/RegisterPage").then((m) => ({ default: m.RegisterPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -48,18 +86,30 @@ function FullPageLoader() {
   );
 }
 
+function ContentLoader() {
+  return (
+    <div className="flex h-64 items-center justify-center">
+      <div className="h-5 w-5 animate-spin rounded-full border-2 border-border border-t-accent" />
+    </div>
+  );
+}
+
 function ProtectedShell({ children }: { children: React.ReactNode }) {
   const { user, isInitialized } = useAuthStore();
   if (!isInitialized) return <FullPageLoader />;
   if (!user) return <Navigate to="/login" replace />;
-  return <DashboardLayout>{children}</DashboardLayout>;
+  return (
+    <DashboardLayout>
+      <Suspense fallback={<ContentLoader />}>{children}</Suspense>
+    </DashboardLayout>
+  );
 }
 
 function ProtectedRaw({ children }: { children: React.ReactNode }) {
   const { user, isInitialized } = useAuthStore();
   if (!isInitialized) return <FullPageLoader />;
   if (!user) return <Navigate to="/login" replace />;
-  return <>{children}</>;
+  return <Suspense fallback={<FullPageLoader />}>{children}</Suspense>;
 }
 
 function GuestOnly({ children }: { children: React.ReactNode }) {
@@ -68,7 +118,7 @@ function GuestOnly({ children }: { children: React.ReactNode }) {
   if (user) {
     return <Navigate to={user.onboarding_completed ? "/" : "/onboarding"} replace />;
   }
-  return <>{children}</>;
+  return <Suspense fallback={<FullPageLoader />}>{children}</Suspense>;
 }
 
 function AppRoutes() {
@@ -96,27 +146,6 @@ function AppRoutes() {
   useEffect(() => {
     void refreshAccessToken();
   }, []);
-
-  const implementedPaths = new Set([
-    "/",
-    "/my-day",
-    "/tasks",
-    "/subjects",
-    "/timer",
-    "/history",
-    "/skills",
-    "/dsa",
-    "/projects",
-    "/notes",
-    "/goals",
-    "/calendar",
-    "/analytics",
-    "/assistant",
-    "/settings",
-  ]);
-  const placeholderModules = NAV_ITEMS.filter(
-    (item) => !implementedPaths.has(item.path)
-  );
 
   return (
     <Routes>
@@ -272,17 +301,6 @@ function AppRoutes() {
           </ProtectedShell>
         }
       />
-      {placeholderModules.map((item) => (
-        <Route
-          key={item.path}
-          path={item.path}
-          element={
-            <ProtectedShell>
-              <ModulePlaceholderPage item={item} />
-            </ProtectedShell>
-          }
-        />
-      ))}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -121,35 +121,10 @@ class UserService:
         return refreshed
 
     async def save_avatar(self, user: User, file: UploadFile) -> User:
-        ext = ALLOWED_AVATAR_TYPES.get(file.content_type or "")
-        if not ext:
-            raise AppError(
-                code="INVALID_IMAGE_TYPE",
-                message="Avatar must be a PNG, JPEG, or WebP image.",
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
+        from app.services.storage_service import store_avatar
 
         content = await file.read()
-        if not content:
-            raise AppError(
-                code="EMPTY_FILE",
-                message="Uploaded file is empty.",
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-        if len(content) > settings.max_avatar_bytes:
-            raise AppError(
-                code="FILE_TOO_LARGE",
-                message="Avatar image must be smaller than 2 MB.",
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            )
-
-        avatars_dir = Path(settings.uploads_dir) / "avatars"
-        avatars_dir.mkdir(parents=True, exist_ok=True)
-        filename = f"{user.id}-{uuid4().hex[:8]}{ext}"
-        destination = avatars_dir / filename
-        destination.write_bytes(content)
-
-        user.avatar_url = f"/uploads/avatars/{filename}"
+        user.avatar_url = store_avatar(user.id, content, file.content_type or "")
         self.db.commit()
         refreshed = self.repo.get_by_id(user.id)
         assert refreshed is not None

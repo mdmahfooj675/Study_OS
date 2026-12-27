@@ -1,18 +1,30 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { Button, Input, Label } from "@/components/ui/primitives";
 import { authService } from "@/services/studyos";
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState<"request" | "confirm">("request");
+  const [searchParams] = useSearchParams();
+  const urlToken = searchParams.get("token") || "";
+
+  const [step, setStep] = useState<"request" | "confirm">(urlToken ? "confirm" : "request");
   const [email, setEmail] = useState("");
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState(urlToken);
   const [newPassword, setNewPassword] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(
+    urlToken ? "Enter a new password to complete your reset." : null
+  );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (urlToken) {
+      setToken(urlToken);
+      setStep("confirm");
+    }
+  }, [urlToken]);
 
   const handleRequest = async (e: FormEvent) => {
     e.preventDefault();
@@ -50,7 +62,7 @@ export function ForgotPasswordPage() {
   return (
     <AuthLayout
       title="Reset your password"
-      subtitle="Request a single-use token to securely update your password."
+      subtitle="Request a single-use link to securely update your password."
     >
       {step === "request" ? (
         <form onSubmit={handleRequest} className="space-y-4">
@@ -67,7 +79,7 @@ export function ForgotPasswordPage() {
           </div>
           {error && <p className="text-xs text-danger">{error}</p>}
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Generating reset token..." : "Continue"}
+            {loading ? "Requesting reset..." : "Send reset link"}
           </Button>
           <p className="text-center text-xs text-secondary">
             <Link to="/login" className="text-accent hover:underline">
@@ -89,7 +101,7 @@ export function ForgotPasswordPage() {
               required
               value={token}
               onChange={(e) => setToken(e.target.value)}
-              placeholder="Paste your reset token"
+              placeholder="Paste your reset token from email"
             />
           </div>
           <div className="space-y-1.5">
